@@ -114,11 +114,19 @@ if(UNIX AND NOT APPLE)
         message(FATAL_ERROR "patchelf not found - required to fix rpaths in the frozen OPView bundle (see packaging/linux/fix_rpaths.sh)")
     endif()
     set(OPVIEW_FIX_RPATHS_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/fix_rpaths.sh)
+    # The freeze must find xcb, or the frozen OPView aborts at startup with
+    # "Could not find the Qt platform plugin xcb". Fail the build instead.
     set(OPVIEW_FREEZE_EXTRA_COMMAND
-        COMMAND bash ${OPVIEW_FIX_RPATHS_SCRIPT} ${OPVIEW_DIST})
+        COMMAND bash ${OPVIEW_FIX_RPATHS_SCRIPT} ${OPVIEW_DIST}
+        COMMAND test -f ${OPVIEW_DIST}/_internal/PySide6/Qt/plugins/platforms/libqxcb.so)
 endif()
+# LD_LIBRARY_PATH is unset for the freeze: with another Qt on it (OPStudio's
+# .env puts the Qt SDK there), PySide6's plugins resolve libQt6Gui & co.
+# outside PySide6/Qt/lib, and PyInstaller silently drops every Qt plugin
+# ("resolved outside of the Qt shared library directory").
 add_custom_command(OUTPUT ${OPVIEW_EXE}
-    COMMAND ${CMAKE_COMMAND} -E env OPVIEW_VERSION_FILE=${OPVIEW_VERSION_FILE}
+    COMMAND ${CMAKE_COMMAND} -E env --unset=LD_LIBRARY_PATH
+            OPVIEW_VERSION_FILE=${OPVIEW_VERSION_FILE}
             ${OPVIEW_VENV_PY} -m PyInstaller --noconfirm --clean
             --distpath ${CMAKE_CURRENT_BINARY_DIR}/dist
             --workpath ${CMAKE_CURRENT_BINARY_DIR}/pyi-build
