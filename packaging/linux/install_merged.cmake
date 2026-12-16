@@ -69,9 +69,19 @@ foreach(f IN LISTS installed_files)
     endforeach()
 endforeach()
 list(REMOVE_DUPLICATES needed)
+# Libraries OPView keeps even though OPStudio loads them too:
+# - libexpat.so.1: OPView's libpython3.10 comes from an up-to-date Ubuntu
+#   22.04 and calls XML_SetHashSalt16Bytes, which only the patched expat
+#   2.4.7-1ubuntu0.7+ has. On a 22.04 host without that update (Mint 21.3,
+#   2.4.7-1ubuntu0.5) OPView aborted: "Failed to load Python shared library
+#   ... undefined symbol: XML_SetHashSalt16Bytes". Expat keeps its ABI
+#   backwards compatible, so the system libraries that share it (fontconfig,
+#   Mesa, QtWebEngine) work with the bundled copy on newer distros too.
+set(keep_bundled_direct libexpat.so.1)
 set(system_libs "")
 foreach(name IN LISTS opview_top)
-    if(name IN_LIST needed AND NOT EXISTS "${dest_on_disk}/${name}"
+    if(name IN_LIST needed AND NOT name IN_LIST keep_bundled_direct
+            AND NOT EXISTS "${dest_on_disk}/${name}"
             AND NOT IS_DIRECTORY "${OPVIEW_INTERNAL}/${name}")
         list(APPEND excludes PATTERN "${name}" EXCLUDE)
         list(APPEND system_libs "${name}")
@@ -84,7 +94,8 @@ endforeach()
 # except the libraries OPView bundles because newer Ubuntu releases no
 # longer ship them under that soname (see the Depends notes in OPStudio's
 # CMakeLists.txt).
-set(keep_bundled libpcre.so.3 libmpdec.so.3 libFLAC.so.8 libunistring.so.2 libtiff.so.5)
+set(keep_bundled libpcre.so.3 libmpdec.so.3 libFLAC.so.8 libunistring.so.2 libtiff.so.5
+    ${keep_bundled_direct})
 set(queue ${system_libs})
 while(queue)
     list(POP_FRONT queue lib)
