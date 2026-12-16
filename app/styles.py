@@ -32,6 +32,16 @@ QWidget {{
 QLabel {{
     background: transparent;
 }}
+QToolTip,
+QWidget#sidebarShell QToolTip {{
+    background-color: #ffffff;
+    color: #102a52;
+    border: 1px solid #94a3b8;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 14px;
+    opacity: 255;
+}}
 QAbstractItemView {{
     background: #ffffff;
     color: #1c1c1c;
