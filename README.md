@@ -46,7 +46,9 @@ prebuilt, self-contained package (no Python/pip/venv required) from the
   ```
   then launch from the applications menu or run `opview` in a terminal. On a
   VM or machine without working 3D acceleration, use
-  `OPVIEW_NO_GPU=1 opview` instead.
+  `OPVIEW_NO_GPU=1 opview` instead. Over SSH X forwarding (a remote
+  `DISPLAY` such as `localhost:10.0`) OPView does this by itself;
+  `OPVIEW_NO_GPU=0` turns that off.
 - **Linux, AppImage (x86_64, glibc-based distributions compatible with Ubuntu 22.04 or newer)**:
   ```bash
   chmod +x OPView-<version>-x86_64.AppImage
