@@ -92,9 +92,7 @@ class ImageExportPathTests(unittest.TestCase):
         download.DownloadState = QWebEngineDownloadRequest.DownloadState
         download.state.return_value = download.DownloadState.DownloadInProgress
         saved_path = str(Path(self.temp.name) / "plot.png")
-        with patch("utils.webengine_downloads.QWebEngineProfile"), patch(
-            "utils.webengine_downloads.QWebEnginePage"
-        ), patch("utils.webengine_downloads.QFileDialog.getSaveFileName", return_value=(saved_path, "PNG (*.png)")):
+        with patch("utils.webengine_downloads.QWebEngineProfile"), patch("utils.webengine_downloads.QFileDialog.getSaveFileName", return_value=(saved_path, "PNG (*.png)")):
             install_save_dialog_download_handler(web_view, Mock(), fallback_name="plot.png")
             web_view._opview_download_handler(download)
 

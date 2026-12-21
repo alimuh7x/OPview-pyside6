@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+from PySide6.QtWebEngineCore import QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QFileDialog, QWidget
 
@@ -13,6 +13,44 @@ from utils.image_export_paths import image_export_path, remember_image_export_pa
 
 
 PNG_FILTER = "PNG (*.png);;All Files (*)"
+
+# All plot views share the default WebEngine profile. Chromium never shares a
+# renderer process between profiles, so a profile per view meant one renderer
+# (~70 MB) per plot; the test suite reached ~1,200 of them. Downloads are routed
+# back to the view's own handler through the page that requested them.
+_download_handlers: dict[int, object] = {}
+_dispatch_profile = None
+
+
+def _page_key(page) -> int:
+    try:
+        import shiboken6
+
+        return int(shiboken6.getCppPointer(page)[0])
+    except Exception:
+        return id(page)
+
+
+def _dispatch_download(download) -> None:
+    handler = _download_handlers.get(_page_key(download.page()))
+    debug_print(f"webengine_downloads dispatch handler_found={handler is not None}")
+    if handler is not None:
+        handler(download)
+
+
+def _register_download_handler(page, handler) -> None:
+    global _dispatch_profile
+    profile = QWebEngineProfile.defaultProfile()
+    if _dispatch_profile is not profile:
+        profile.downloadRequested.connect(_dispatch_download)
+        _dispatch_profile = profile
+        debug_print("webengine_downloads shared downloadRequested dispatcher connected")
+    key = _page_key(page)
+    _download_handlers[key] = handler
+    try:
+        page.destroyed.connect(lambda *_args, key=key: _download_handlers.pop(key, None))
+    except Exception:
+        pass
 
 
 def _suggested_png_name(suggested_name: str, fallback_name: str) -> str:
@@ -61,15 +99,10 @@ def install_save_dialog_download_handler(
     fallback_name: str,
     dialog_title: str = "Save Plotly PNG",
 ) -> None:
-    """Install a per-view WebEngine profile that asks before saving downloads."""
+    """Ask before saving downloads from this view (shared default profile)."""
     debug_print("webengine_downloads.install_save_dialog_download_handler called")
     debug_print(f"webengine_downloads fallback_name={fallback_name}")
-    profile = QWebEngineProfile(web_view)
-    debug_print("webengine_downloads profile created")
-    page = QWebEnginePage(profile, web_view)
-    debug_print("webengine_downloads page created")
-    web_view.setPage(page)
-    debug_print("webengine_downloads page assigned to view")
+    page = web_view.page()
 
     def _on_download_requested(download) -> None:
         debug_print("webengine_downloads download requested")
@@ -99,9 +132,8 @@ def install_save_dialog_download_handler(
         debug_print("webengine_downloads connected export folder update on completion")
         _apply_download_path(download, final_path)
 
-    profile.downloadRequested.connect(_on_download_requested)
-    debug_print("webengine_downloads downloadRequested connected")
-    web_view._opview_download_profile = profile
+    _register_download_handler(page, _on_download_requested)
+    debug_print("webengine_downloads download handler registered for page")
     web_view._opview_download_page = page
     web_view._opview_download_handler = _on_download_requested
     debug_print("webengine_downloads handler references stored")

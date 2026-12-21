@@ -22,6 +22,23 @@ class WebEngineDownloadTests(unittest.TestCase):
     def test_normalise_png_save_path_keeps_cancel_empty(self):
         self.assertEqual(_normalise_png_save_path("", "newplot.png"), "")
 
+    def test_shared_profile_routes_download_to_requesting_page(self):
+        from unittest.mock import Mock, patch
+
+        from utils import webengine_downloads as wd
+
+        page_a, page_b = Mock(), Mock()
+        handler_a, handler_b = Mock(), Mock()
+        with patch.object(wd, "QWebEngineProfile"), patch.dict(wd._download_handlers, clear=True):
+            wd._register_download_handler(page_a, handler_a)
+            wd._register_download_handler(page_b, handler_b)
+            download = Mock()
+            download.page.return_value = page_b
+            wd._dispatch_download(download)
+
+        handler_a.assert_not_called()
+        handler_b.assert_called_once_with(download)
+
 
 if __name__ == "__main__":
     unittest.main()

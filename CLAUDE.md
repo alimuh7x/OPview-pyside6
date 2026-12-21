@@ -88,8 +88,11 @@ Pyright is configured (`pyrightconfig.json`) to resolve imports against `./venv`
 Tests use stdlib `unittest` and must run from the repo root — they resolve the bundled sample project `Project1/` via relative paths and `Path.cwd()`. GUI tests run headless by setting `QT_QPA_PLATFORM=offscreen` themselves.
 
 ```bash
-# Full suite
-venv/bin/python -m unittest discover tests -v
+# Full suite (what ctest runs): one process per module, one Chromium renderer,
+# leaked widgets deleted after each test. Avoid `unittest discover tests` for
+# the whole suite - in one process it grew to ~1,200 QtWebEngineProcess children
+# and got the desktop session killed by systemd-oomd.
+venv/bin/python tests/run_tests.py
 
 # Single module / single test
 venv/bin/python -m unittest tests.test_single_view_data_flow -v

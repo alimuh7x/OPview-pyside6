@@ -221,15 +221,19 @@ set_tests_properties(opview_frozen_version PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     TIMEOUT 120
 )
+# tests/run_tests.py instead of `unittest discover`: one process per test
+# module, one Chromium renderer, leaked widgets deleted after each test. A
+# single discover process kept every plot view alive and grew to ~1,200
+# QtWebEngineProcess children (see tests/run_tests.py).
 add_test(NAME opview_unittests
-    COMMAND ${OPVIEW_VENV_PY} -m unittest discover tests
+    COMMAND ${OPVIEW_VENV_PY} tests/run_tests.py
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
 set_tests_properties(opview_unittests PROPERTIES
     # QTWEBENGINE_DISABLE_SANDBOX: CI runners execute tests as root, and
     # Chromium's sandbox refuses to initialize under root without it.
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTWEBENGINE_DISABLE_SANDBOX=1"
-    TIMEOUT 600
+    TIMEOUT 900
 )
 if(UNIX AND NOT APPLE)
     # Catches missing-shared-library regressions (private vendored libs with
